@@ -1,13 +1,13 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Budget vs RFC, MDG</title>
-<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/png" href="favicon.png?v=2">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css"></head>
 <body class="m-0 bg-gris pb-10 font-sans text-[12.5px] leading-snug tabular-nums text-charbon">
 <header class="flex flex-wrap items-center justify-between gap-3 border-b-4 border-jaune bg-nuit px-4 py-2.5 text-white">
-<div class="flex items-center gap-3"><img src="favicon.png" alt="" class="h-8 w-8 rounded-full bg-white p-0.5"><div><h1 id="t" class="text-lg font-extrabold">Comparaison Budget et RFC</h1><p id="sub" class="opacity-70">Les données restent sur votre poste.</p></div></div>
-<div class="flex gap-2"><button id="bf">📄 Ouvrir un classeur</button><button id="bd">📁 Ouvrir un dossier</button><button id="del" hidden>🗑️ Effacer</button><input type="file" id="file" accept=".xlsx,.xlsm" hidden></div></header>
-<main class="px-4 py-3"><p id="msg" role="status" class="mb-2 text-jade">Choisissez le classeur Budget RFC pour commencer.</p>
+<div class="flex items-center gap-3"><img src="favicon.png" alt="" class="h-8 w-8"><div><h1 id="t" class="text-lg font-extrabold">Comparaison Budget et RFC</h1><p id="sub" class="opacity-70">Chargement des données…</p></div></div>
+<div class="flex gap-2"><button id="bf" hidden>📄 Ouvrir un classeur</button><button id="bd" hidden>📁 Ouvrir un dossier</button><button id="del" hidden>🗑️ Effacer</button><input type="file" id="file" accept=".xlsx,.xlsm" hidden></div></header>
+<main class="px-4 py-3"><p id="msg" role="status" class="mb-2 text-jade"></p>
 <div id="app" hidden>
 <div class="bar"><select id="m" aria-label="Mois"></select><select id="site" aria-label="Site"></select><select id="c" aria-label="Client"></select><select id="p" aria-label="Projet"></select><select id="ra" aria-label="RA ou chef de projet"></select><select id="so" aria-label="Tri"><option value="abs">Plus gros écarts</option><option value="up">Écarts croissants</option><option value="down">Écarts décroissants</option><option value="az">Projet A à Z</option></select><button id="reset">↺ Réinitialiser</button></div>
 <section class="kp" id="kp"></section>

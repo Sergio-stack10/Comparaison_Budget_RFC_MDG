@@ -1,4 +1,4 @@
-const $=i=>document.getElementById(i),KEY='budget-rfc-v2';
+const $=i=>document.getElementById(i);
 const M={ca:['💶','CA total','€'],h:['⏱️','Heures travaillées','h'],fte:['👥','FTE',''],cah:['⚡','CA par heure','€/h']};
 const G={I:'Effectif',K:'Heures du mois',AB:'Taux',AE:'Volumes du mois',AK:'Prix et revenus'};
 const PCT=['AB','AC','AD','AH','AI'],AVG=[...PCT,'AK','AL'];
@@ -33,7 +33,7 @@ $('com').innerHTML=L.map(({x,e})=>`<h3>${x.p} <span class="${e<0?'neg':'pos'}">$
 $('met').innerHTML=Object.entries(M).map(([k,[ic,n]])=>`<button data-m="${k}" aria-pressed="${k==met}">${ic} ${n}</button>`).join('')}
 function show(data){D=data.D;C=data.C;open=null;
 for(const[id,[all,k]]of Object.entries(FIL))$(id).innerHTML=`<option value="">${all}</option>`+[...new Set(D.map(x=>x[k]).filter(Boolean))].sort().map(v=>`<option>${v}</option>`).join('');
-$('app').hidden=$('del').hidden=false;$('sub').textContent=`${data.name}, chargé le ${data.at}`;$('msg').textContent='';draw()}
+$('app').hidden=false;$('sub').textContent=`${data.name}, chargé le ${data.at}`;$('msg').textContent='';draw()}
 function parse(buf){
 const wb=XLSX.read(buf,{type:'array'});
 if(!wb.Sheets.Budget||!wb.Sheets.RFC)throw Error('Les feuilles « Budget » et « RFC » sont introuvables.');
@@ -49,18 +49,23 @@ const list=[...new Set([...r.keys(),...b.keys()])].map(k=>{const x=r.get(k)||b.g
 if(!list.length)throw Error('Aucun projet trouvé à partir de la ligne 5.');return{D:list,C:cols}}
 async function load(file){try{$('msg').textContent='⏳ Lecture de '+file.name+'…';
 const data={...parse(await file.arrayBuffer()),name:file.name.replace(/</g,'&lt;'),at:new Date().toLocaleString('fr-FR')};
-show(data);
-try{localStorage.setItem(KEY,JSON.stringify(data));$('msg').textContent='✅ Données enregistrées dans ce navigateur.'}catch{$('msg').textContent='Données affichées, mais le navigateur refuse de les enregistrer.'}
+show(data);$('msg').textContent='⏳ Publication…';
+const res=await fetch('/api/data',{method:'PUT',body:JSON.stringify(data)});
+$('del').hidden=!res.ok;$('msg').textContent=res.ok?'✅ Données publiées. Les autres les verront en ouvrant ou actualisant la page.':'⚠️ Affichées chez vous seulement : publication refusée ('+res.status+').'
 }catch(e){$('msg').textContent='⚠️ Impossible de lire ce fichier. '+e.message}}
 $('bf').onclick=()=>$('file').click();
 $('file').onchange=e=>{if(e.target.files[0])load(e.target.files[0]);e.target.value=''};
-if(!window.showDirectoryPicker)$('bd').hidden=true;
 $('bd').onclick=async()=>{try{let best=null;for await(const h of(await showDirectoryPicker()).values()){if(h.kind!='file'||!/budget.*rfc.*\.xls[xm]$/i.test(h.name)||h.name.startsWith('~$'))continue;const x=await h.getFile();if(!best||x.lastModified>best.lastModified)best=x}
 best?load(best):$('msg').textContent='Aucun classeur « Budget RFC » dans ce dossier.'}catch(e){if(e.name!='AbortError')$('msg').textContent='Dossier inaccessible. '+e.message}};
-$('del').onclick=()=>{try{localStorage.removeItem(KEY)}catch{}location.reload()};
+$('del').onclick=async()=>{if($('del').dataset.sure!='1'){$('del').dataset.sure='1';$('del').textContent='Confirmer l’effacement ?';return}
+if((await fetch('/api/data',{method:'DELETE'})).ok)location.reload();else $('msg').textContent='⚠️ Effacement refusé.'};
 for(const id of[...Object.keys(FIL),'so'])$(id).onchange=()=>{open=null;draw()};
 $('reset').onclick=()=>{for(const id of Object.keys(FIL))$(id).value='';open=null;draw()};
 $('met').onclick=e=>{const m=e.target.dataset.m;if(m){met=m;draw()}};
 const tog=e=>{const t=e.target.closest('tr.row');if(t){open=open===+t.dataset.i?null:+t.dataset.i;draw()}};
 $('tb').onclick=tog;$('tb').onkeydown=e=>{if(e.key=='Enter')tog(e)};
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved)show(saved)}catch{}
+(async()=>{try{localStorage.removeItem('budget-rfc-v2')}catch{}
+try{const res=await fetch('/api/data');if(!res.ok)throw 0;const{admin,data}=await res.json();
+$('bf').hidden=!admin;$('bd').hidden=!admin||!window.showDirectoryPicker;
+if(data){show(data);$('del').hidden=!admin}else $('msg').textContent=admin?'Choisissez le classeur Budget RFC à publier.':'Aucune donnée publiée pour le moment.'}
+catch{$('msg').textContent='⚠️ Accès refusé ou session expirée. Actualisez la page pour vous reconnecter.'}})();

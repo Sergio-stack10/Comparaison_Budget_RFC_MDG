@@ -1,5 +1,16 @@
 name = "budget-rfc-mdg"
+main = "src/worker.js"
 compatibility_date = "2026-12-01"
 
 [assets]
 directory = "./public"
+binding = "ASSETS"
+
+[[kv_namespaces]]
+binding = "DATA"
+id = "A_REMPLACER_ID_KV"
+
+[vars]
+TEAM_DOMAIN = "https://VOTRE-EQUIPE.cloudflareaccess.com"
+POLICY_AUD = "A_REMPLACER_AUD"
+ADMIN_EMAIL = "votre.adresse@entreprise.com"
