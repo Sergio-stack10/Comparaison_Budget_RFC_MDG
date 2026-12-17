@@ -1,0 +1,77 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Budget vs RFC, MDG</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css"></head><body class="m-0 bg-gris text-charbon text-[15px] leading-normal tabular-nums font-sans">
+<header class="w-full bg-nuit text-white border-b-[6px] border-jaune px-4 py-8 lg:px-10"><h1 id="t" class="text-3xl lg:text-5xl font-extrabold leading-tight">Comparaison Budget et RFC</h1><p id="sub" class="mt-2 mb-6 opacity-80">Les données restent sur votre poste : rien n’est envoyé sur internet.</p><div class="duel" id="duel"></div></header>
+<main class="w-full px-4 py-6 lg:px-10"><section id="load"><p>Choisissez le classeur Budget RFC, ou le dossier SharePoint synchronisé (le plus récent sera ouvert).</p><div class="bar"><button id="bf">Ouvrir un classeur</button><button id="bd">Ouvrir un dossier</button><input type="file" id="file" accept=".xlsx,.xlsm" hidden></div><p id="msg" role="status"></p></section><div id="app" hidden><section class="kp grid grid-cols-2 lg:grid-cols-4 gap-3 mb-7" id="kp"></section>
+<div class="bar" id="met"></div>
+<div class="bar"><select id="cl" aria-label="Client"></select><input id="q" placeholder="Chercher un projet" aria-label="Chercher un projet"><select id="so" aria-label="Tri"><option value="abs">Plus gros écarts</option><option value="up">Écarts croissants</option><option value="down">Écarts décroissants</option><option value="az">Projet A à Z</option></select></div>
+<p>Barre vert jade : RFC supérieur au Budget. Barre framboise : RFC inférieur. Cliquez sur un projet pour voir toutes les colonnes et le commentaire.</p>
+<div class="wrap"><table><thead><tr><th>Projet</th><th>Budget</th><th>RFC</th><th>Écart</th><th>Écart %</th><th style="text-align:center">Sens de l’écart</th></tr></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table></div><div class="grid xl:grid-cols-2 gap-8 items-start"><section><h2>Toutes les colonnes, total des projets affichés</h2><p>Les taux et prix unitaires sont des moyennes simples.</p><div class="all" id="all"></div></section><section><h2>Commentaires RFC : hypothèses et causes des écarts</h2><div class="com max-h-[1600px] overflow-y-auto" id="com"></div></section></div></div></main>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script>
+let D=[],C=[],B,R;
+const G={I:'Effectif',K:'Heures du mois',AB:'Taux',AE:'Volumes du mois',AK:'Prix et revenus'};
+const PCT=['AB','AC','AD','AH','AI'],AVG=[...PCT,'AK','AL'];
+const esc=t=>t.replace(/</g,'&lt;');
+function cols(L){return`<table><tr><th>Colonne</th><th>Budget</th><th>RFC</th><th>Écart</th></tr>${C.map(([c,n],i)=>{
+const g=k=>{const v=L.map(x=>x[k].all[i]).filter(v=>v!=null);if(!v.length)return null;const t=v.reduce((a,b)=>a+b,0);return AVG.includes(c)?t/v.length*(PCT.includes(c)?100:1):t};
+const b=g('b'),r=g('r'),p=PCT.includes(c)?' %':'',d=AVG.includes(c)?2:c=='J'?2:0,sh=v=>v==null?'–':f(v,d)+p,e=(b==null&&r==null)||!D.some(x=>x.b.all[i]!=null)||(AVG.includes(c)&&(b==null||r==null))?null:(r||0)-(b||0);
+return(G[c]?`<tr class="g2"><td colspan="4">${G[c]}</td></tr>`:'')+`<tr><td>${n}</td><td>${sh(b)}</td><td>${sh(r)}</td>${e==null?'<td>–</td>':cell(e,s(e,d)+(p?' pt':''))}</tr>`}).join('')}</table>`}
+const M={ca:['CA total','€'],h:['Heures travaillées','h'],fte:['FTE',''],cah:['CA par heure','€/h']};
+let met='ca',open=null;const $=i=>document.getElementById(i);
+const f=(v,d=0)=>v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const s=(v,d=0)=>(v>0?'+':'')+f(v,d),dec=m=>m=='fte'||m=='cah'?2:0;
+const val=(o,m)=>m=='cah'?(o.h?o.ca/o.h:0):o[m];
+const tot=(L,k)=>L.reduce((a,x)=>{for(const i of['ca','h','fte'])a[i]+=x[k][i];return a},{ca:0,h:0,fte:0});
+const pc=(b,r)=>b?s((r/b-1)*100,1)+' %':'n.d.';
+const cell=(v,t)=>`<td class="${v<0?'neg':''}">${t}</td>`;
+function detail(x){return`<tr class="det"><td colspan="6"><p class="det-n"><b>Commentaire RFC</b><br>${esc(x.note)||'Aucun commentaire saisi.'}</p><b>${x.p}, ${x.c}, UO ${x.uo}</b>${cols([x])}</td></tr>`}
+function draw(){const d=dec(met),q=$('q').value.toLowerCase(),c=$('cl').value,so=$('so').value;
+const L=D.filter(x=>(!c||x.c==c)&&x.p.toLowerCase().includes(q)).map(x=>({x,b:val(x.b,met),r:val(x.r,met)})).map(o=>(o.e=o.r-o.b,o));
+L.sort((a,b)=>so=='az'?a.x.p.localeCompare(b.x.p):so=='up'?a.e-b.e:so=='down'?b.e-a.e:Math.abs(b.e)-Math.abs(a.e));
+const m=Math.max(...L.map(o=>Math.abs(o.e)),1e-9);
+$('tb').innerHTML=L.map(({x,b,r,e})=>{const i=D.indexOf(x),w=Math.abs(e)/m*50;return`<tr class="row" tabindex="0" data-i="${i}" aria-expanded="${open===i}"><td>${x.p}</td><td>${f(b,d)}</td><td>${f(r,d)}</td>${cell(e,s(e,d))}${cell(e,pc(b,r))}<td><div class="g"><i class="${e<0?'d':''}" style="width:${w}%;left:${e<0?50-w:50}%"></i></div></td></tr>`+(open===i?detail(x):'')}).join('')||'<tr><td colspan="6">Aucun projet trouvé. Modifiez la recherche ou le client.</td></tr>';
+const S=L.map(o=>o.x),b=val(tot(S,'b'),met),r=val(tot(S,'r'),met);
+$('tf').innerHTML=`<tr><td>Total affiché</td><td>${f(b,d)}</td><td>${f(r,d)}</td>${cell(r-b,s(r-b,d))}${cell(r-b,pc(b,r))}<td></td></tr>`;
+$('all').innerHTML=cols(S);$('com').innerHTML=L.map(({x,e})=>`<h3>${x.p} (écart ${M[met][0]} : ${s(e,d)})</h3><p>${esc(x.note)||'Aucun commentaire saisi.'}</p>`).join('');
+$('met').innerHTML=Object.keys(M).map(k=>`<button data-m="${k}" aria-pressed="${k==met}">${M[k][0]}</button>`).join('')}
+$('met').onclick=e=>{if(e.target.dataset.m){met=e.target.dataset.m;draw()}};
+const tog=e=>{const t=e.target.closest('tr.row');if(t){open=open===+t.dataset.i?null:+t.dataset.i;draw()}};
+$('tb').onclick=tog;$('tb').onkeydown=e=>{if(e.key=='Enter')tog(e)};
+$('cl').onchange=$('so').onchange=$('q').oninput=draw;
+function parse(buf){
+const wb=XLSX.read(buf,{type:'array'});
+if(!wb.Sheets.Budget||!wb.Sheets.RFC)throw Error('Les feuilles « Budget » et « RFC » sont introuvables.');
+const F={fte:'J',h:'N',ca:'AV',prod:'AO',bonus:'AQ',refac:'AR',fees:'AT',abs:'AB'};
+const clean=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').trim();
+const ids=[];for(let i=8;i<48;i++)ids.push(XLSX.utils.encode_col(i));
+const val=(ws,a)=>ws[a]?ws[a].v:undefined,num=(ws,a)=>typeof val(ws,a)=='number'?val(ws,a):null;
+C=ids.map(c=>[c,clean(val(wb.Sheets.RFC,c+4)).replace(/\s+/g,' ')]);
+const read=n=>{const ws=wb.Sheets[n],o=new Map(),last=XLSX.utils.decode_range(ws['!ref']).e.r+1;
+for(let r=5;r<=last;r++){if(!val(ws,'E'+r))continue;const d={all:ids.map(c=>num(ws,c+r))};for(const k in F)d[k]=num(ws,F[k]+r)||0;
+o.set(val(ws,'C'+r)+'|'+clean(val(ws,'E'+r)),{d,p:clean(val(ws,'E'+r)),c:clean(val(ws,'B'+r)),uo:clean(val(ws,'C'+r)),m:clean(val(ws,'H'+r)),note:n=='RFC'?clean(val(ws,'AZ'+r)):''})}return o};
+const b=read('Budget'),r=read('RFC'),none={all:ids.map(()=>null),fte:0,h:0,ca:0,prod:0,bonus:0,refac:0,fees:0,abs:0};
+const list=[...new Set([...r.keys(),...b.keys()])].map(k=>{const x=r.get(k)||b.get(k);return{...x,note:r.get(k)?.note||'',b:b.get(k)?.d||none,r:r.get(k)?.d||none}});
+if(!list.length)throw Error('Aucun projet trouvé à partir de la ligne 5.');return list}
+function init(){
+B=tot(D,'b');R=tot(D,'r');
+
+$('t').textContent=`Le RFC est ${R.ca<B.ca?'sous':'au-dessus du'} ${R.ca<B.ca?'le Budget':'Budget'} de ${f(Math.abs(R.ca-B.ca))} €`;
+const mx=Math.max(B.ca,R.ca);
+$('duel').innerHTML=[['Budget',B.ca,''],['RFC',R.ca,'r']].map(([n,v,c])=>`<span>${n}</span><div><i class="${c}" style="width:${v/mx*100}%"></i></div><b>${f(v)} €</b>`).join('');
+$('kp').innerHTML=Object.keys(M).map(m=>{const b=val(B,m),r=val(R,m),d=dec(m);return`<div>${M[m][0]}<b>${f(r,d)} ${M[m][1]}</b><span class="${r<b?'neg':''}">${s(r-b,d)} (${pc(b,r)})</span><br>Budget : ${f(b,d)}</div>`}).join('');
+$('cl').innerHTML='<option value="">Tous les clients</option>'+[...new Set(D.map(x=>x.c))].sort().map(c=>`<option>${c}</option>`).join('');
+open=null;draw()}
+async function load(f){try{$('msg').textContent='Lecture de '+f.name+'…';D=parse(await f.arrayBuffer());$('app').hidden=false;init();
+$('sub').textContent=[...new Set(D.map(x=>x.m).filter(Boolean))].join(', ')+' · CA total en euros, '+D.length+' projets';$('msg').textContent='Fichier chargé : '+f.name}
+catch(e){$('msg').textContent='Impossible de lire ce fichier. '+e.message}}
+$('bf').onclick=()=>$('file').click();
+$('file').onchange=e=>{if(e.target.files[0])load(e.target.files[0]);e.target.value=''};
+if(!window.showDirectoryPicker)$('bd').hidden=true;
+$('bd').onclick=async()=>{try{const dir=await showDirectoryPicker();let best=null;
+for await(const h of dir.values()){if(h.kind!='file'||!/budget.*rfc.*\.xls[xm]$/i.test(h.name)||h.name.startsWith('~$'))continue;const f=await h.getFile();if(!best||f.lastModified>best.lastModified)best=f}
+best?load(best):$('msg').textContent='Aucun classeur « Budget RFC » dans ce dossier.'}catch(e){if(e.name!='AbortError')$('msg').textContent='Dossier inaccessible. '+e.message}};
+
+</script></body></html>

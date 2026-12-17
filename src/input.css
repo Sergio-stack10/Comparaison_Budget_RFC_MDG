@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  #load { @apply mb-6 rounded-2xl border-l-[6px] border-jaune bg-white px-6 py-5; }
+  #load p { @apply mb-2; }
+  .duel { @apply grid grid-cols-[70px_1fr_auto] items-center gap-x-4 gap-y-2; }
+  .duel i { @apply block h-6 rounded-r-full bg-white; }
+  .duel i.r { @apply bg-turquoise; }
+  .kp > div { @apply rounded-2xl border-t-4 border-jade bg-white p-4; }
+  .kp b { @apply block text-2xl lg:text-3xl; }
+  .neg { @apply text-framboise; }
+  .bar { @apply mb-4 flex flex-wrap gap-2; }
+  button, select, input { @apply cursor-pointer rounded-lg border border-nuit bg-white px-4 py-2 text-nuit focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-jaune; }
+  button[aria-pressed=true] { @apply border-jade bg-jade text-white; }
+  .wrap, .all { @apply overflow-x-auto rounded-2xl bg-white; }
+  table { @apply w-full border-collapse; }
+  .wrap > table { @apply min-w-[760px]; }
+  th { @apply bg-bleu font-semibold text-white; }
+  th, td { @apply whitespace-nowrap border-b border-clair px-3 py-2 text-right; }
+  th:first-child, td:first-child { @apply text-left; }
+  tr.row { @apply cursor-pointer hover:bg-pale; }
+  .g { @apply relative h-3.5 w-full min-w-[200px]; }
+  .g::before { content: ""; @apply absolute -bottom-1 -top-1 left-1/2 border-l border-nuit; }
+  .g i { @apply absolute top-0 h-3.5 bg-jade; }
+  .g i.d { @apply bg-framboise; }
+  .det > td { @apply whitespace-normal bg-gris text-left; }
+  .det th { @apply bg-jade; }
+  .g2 td { @apply bg-clair text-left font-extrabold; }
+  .det-n, .com p { @apply mb-3 whitespace-pre-line border-l-4 border-jaune bg-white px-4 py-2; }
+  tfoot td { @apply border-t-2 border-nuit font-extrabold; }
+  h2 { @apply mb-2 mt-8 text-2xl font-bold text-bleu; }
+  .com h3 { @apply mt-4 font-bold text-jade; }
+}
