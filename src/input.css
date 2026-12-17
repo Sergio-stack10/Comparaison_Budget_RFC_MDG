@@ -3,33 +3,41 @@
 @tailwind utilities;
 
 @layer components {
-  #load { @apply mb-6 rounded-2xl border-l-[6px] border-jaune bg-white px-6 py-5; }
-  #load p { @apply mb-2; }
-  .duel { @apply grid grid-cols-[70px_1fr_auto] items-center gap-x-4 gap-y-2; }
-  .duel i { @apply block h-6 rounded-r-full bg-white; }
-  .duel i.r { @apply bg-turquoise; }
-  .kp > div { @apply rounded-2xl border-t-4 border-jade bg-white p-4; }
-  .kp b { @apply block text-2xl lg:text-3xl; }
-  .neg { @apply text-framboise; }
-  .bar { @apply mb-4 flex flex-wrap gap-2; }
-  button, select, input { @apply cursor-pointer rounded-lg border border-nuit bg-white px-4 py-2 text-nuit focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-jaune; }
+  .bar { @apply mb-2 flex flex-wrap gap-1.5; }
+  button, select { @apply cursor-pointer rounded-md border border-nuit/30 bg-white px-2.5 py-1 text-nuit transition hover:-translate-y-px hover:border-jade focus-visible:outline focus-visible:outline-2 focus-visible:outline-jaune; }
   button[aria-pressed=true] { @apply border-jade bg-jade text-white; }
-  .wrap, .all { @apply overflow-x-auto rounded-2xl bg-white; }
+  .kp { @apply mb-2 grid grid-cols-2 gap-2 lg:grid-cols-4; }
+  .kp > div { animation: up .4s both; @apply rounded-xl border-l-4 border-jade bg-white px-3 py-2 transition hover:shadow-lg; }
+  .kp b { @apply block text-xl; }
+  .kp p { @apply my-0.5 opacity-70; }
+  .kp i { animation: grow .8s both; @apply mt-0.5 block h-1 origin-left rounded bg-bleu; }
+  .kp i.r { @apply bg-turquoise; }
+  .ic { @apply float-right text-lg; }
+  .tag { @apply inline-block rounded-full bg-gris px-1.5 text-[11px] font-semibold; }
+  .tag.up { @apply bg-clair text-jade; }
+  .tag.down { @apply bg-framboise/15 text-framboise; }
+  .tag.flat { @apply bg-jaune/25 text-charbon; }
+  .pos { @apply text-jade; }
+  .neg { @apply text-framboise; }
+  .wrap, .all { @apply overflow-x-auto rounded-xl bg-white; }
   table { @apply w-full border-collapse; }
   .wrap > table { @apply min-w-[760px]; }
   th { @apply bg-bleu font-semibold text-white; }
-  th, td { @apply whitespace-nowrap border-b border-clair px-3 py-2 text-right; }
+  th, td { @apply whitespace-nowrap border-b border-clair px-2 py-[3px] text-right; }
   th:first-child, td:first-child { @apply text-left; }
-  tr.row { @apply cursor-pointer hover:bg-pale; }
-  .g { @apply relative h-3.5 w-full min-w-[200px]; }
-  .g::before { content: ""; @apply absolute -bottom-1 -top-1 left-1/2 border-l border-nuit; }
-  .g i { @apply absolute top-0 h-3.5 bg-jade; }
+  tr.row { animation: up .3s both; @apply cursor-pointer transition-colors hover:bg-pale; }
+  .g { @apply relative h-2 w-full min-w-[140px]; }
+  .g::before { content: ""; @apply absolute -bottom-0.5 -top-0.5 left-1/2 border-l border-nuit; }
+  .g i { animation: grow .6s both; @apply absolute top-0 h-2 rounded-sm bg-jade; }
   .g i.d { @apply bg-framboise; }
   .det > td { @apply whitespace-normal bg-gris text-left; }
   .det th { @apply bg-jade; }
   .g2 td { @apply bg-clair text-left font-extrabold; }
-  .det-n, .com p { @apply mb-3 whitespace-pre-line border-l-4 border-jaune bg-white px-4 py-2; }
+  .det-n, .com p { @apply mb-2 whitespace-pre-line border-l-4 border-jaune bg-white px-3 py-1; }
   tfoot td { @apply border-t-2 border-nuit font-extrabold; }
-  h2 { @apply mb-2 mt-8 text-2xl font-bold text-bleu; }
-  .com h3 { @apply mt-4 font-bold text-jade; }
+  h2 { @apply mb-1 mt-4 text-base font-bold text-bleu; }
+  .com h3 { @apply mt-2 font-bold text-bleu; }
 }
+@keyframes up { from { opacity: 0; transform: translateY(6px); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
