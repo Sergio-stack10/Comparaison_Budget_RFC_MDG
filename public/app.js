@@ -64,22 +64,38 @@ $('reset').onclick=()=>{for(const id of Object.keys(FIL))$(id).value='';open=nul
 $('met').onclick=e=>{const m=e.target.dataset.m;if(m){met=m;draw()}};
 const tog=e=>{const t=e.target.closest('tr.row');if(t){open=open===+t.dataset.i?null:+t.dataset.i;draw()}};
 $('tb').onclick=tog;$('tb').onkeydown=e=>{if(e.key=='Enter')tog(e)};
-/* connexion : Utilisateur en un clic, Admin avec le code */
-let code='',role='';try{role=sessionStorage.getItem('role')||'';code=sessionStorage.getItem('code')||''}catch{}
-const api=(method,body)=>fetch('/api/data',{method,body,headers:{'x-code':encodeURIComponent(code)}});
-const pick=r=>{role=r;document.querySelectorAll('.role').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r==r));
-$('code').hidden=r!='admin';$('code').placeholder='Code administrateur';$('lmsg').textContent='';if(r=='admin')$('code').focus()};
-document.querySelectorAll('.role').forEach(b=>b.onclick=()=>pick(b.dataset.r));
-async function connect(){$('lmsg').textContent='⏳ Connexion…';
-try{const res=await api('GET'),j=await res.json();
-if(res.status==401&&role=='user'){$('code').hidden=false;$('code').placeholder='Code d’accès';throw Error(code?'Code incorrect.':'Un code d’accès est demandé.')}
+/* connexion : demande d'accès (e-mail + PIN), validation par l'administrateur */
+let tok='',role='user',mode='login',U=[],uf='pending';try{tok=sessionStorage.getItem('tok')||''}catch{}
+const api=(method,body,path='/api/data')=>fetch(path,{method,body,headers:tok?{Authorization:'Bearer '+tok}:{}});
+const setMsg=t=>$('lmsg').textContent=t;
+function view(){const adm=role=='admin',rq=mode=='request';
+document.querySelectorAll('.role').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r==role));
+$('code').hidden=!adm;$('email').hidden=$('pin').hidden=$('sw').hidden=adm;
+$('go').textContent=!adm&&rq?'Envoyer la demande':'Se connecter';$('sw').textContent=rq?'J’ai déjà un accès':'Demander l’accès';
+$('pin').placeholder=rq?'Choisissez un PIN de 5 chiffres':'PIN (5 chiffres)';setMsg('')}
+document.querySelectorAll('.role').forEach(b=>b.onclick=()=>{role=b.dataset.r;view()});
+$('sw').onclick=()=>{mode=mode=='login'?'request':'login';view()};
+for(const id of['email','pin','code'])$(id).onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+$('go').onclick=async()=>{setMsg('⏳ Patientez…');
+try{let path='/api/login',b;
+if(role=='admin')b={code:$('code').value};else{b={email:$('email').value.trim(),pin:$('pin').value.trim()};if(mode=='request')path='/api/request'}
+const res=await fetch(path,{method:'POST',body:JSON.stringify(b)}),j=await res.json();
 if(!res.ok)throw Error(j.error||'Connexion impossible.');
-if(role=='admin'&&!j.admin)throw Error('Code administrateur incorrect.');
-try{sessionStorage.setItem('role',role);sessionStorage.setItem('code',code)}catch{}
-$('login').hidden=true;$('out').hidden=false;$('bf').hidden=!j.admin;$('bd').hidden=!j.admin||!window.showDirectoryPicker;
-$('msg').textContent='';if(j.data){show(j.data);$('del').hidden=!j.admin}else $('msg').textContent=j.admin?'Choisissez le classeur Budget RFC à publier.':'Aucune donnée publiée pour le moment.'}
-catch(e){$('login').hidden=false;$('lmsg').textContent='⚠️ '+e.message}}
-$('go').onclick=()=>{if(!role)role='user';code=$('code').hidden?'':$('code').value;connect()};
-$('code').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+if(path=='/api/request'){mode='login';view();return setMsg('✅ '+j.message)}
+tok=j.token;try{sessionStorage.setItem('tok',tok)}catch{}await enter()}catch(e){setMsg('⚠️ '+e.message)}};
+async function enter(){const res=await api('GET'),j=await res.json().catch(()=>({}));
+if(!res.ok){tok='';try{sessionStorage.clear()}catch{}$('login').hidden=false;view();return setMsg('⚠️ '+(j.error||'Connexion impossible.'))}
+const ad=j.admin;$('login').hidden=true;$('out').hidden=false;$('bf').hidden=!ad;$('bd').hidden=!ad||!window.showDirectoryPicker;$('adm-btn').hidden=!ad;
+if(ad)loadUsers();$('msg').textContent='';
+if(j.data){show(j.data);$('del').hidden=!ad}else $('msg').textContent=ad?'Choisissez le classeur Budget RFC à publier.':'Aucune donnée publiée pour le moment.'}
 $('out').onclick=()=>{try{sessionStorage.clear()}catch{}location.reload()};
-if(role)connect();else{$('login').hidden=false;pick('user')}
+/* panneau d'administration */
+const ST={pending:['En attente','flat'],accepted:['Accepté','up'],refused:['Refusé','down']};
+async function loadUsers(){const r=await api('GET',null,'/api/users');if(r.ok){U=(await r.json()).users;drawU()}}
+function drawU(){const q=$('usq').value.toLowerCase(),n=U.filter(u=>u.status=='pending').length;$('nb').textContent=n;$('nb').hidden=!n;
+$('ut').innerHTML=U.filter(u=>(uf=='all'||u.status=='pending')&&u.email.includes(q)).map(u=>`<tr class="row"><td class="font-mono">${u.email.replace(/</g,'&lt;')}</td><td>${new Date(u.at).toLocaleString('fr-FR')}</td><td><span class="tag ${ST[u.status][1]}">${ST[u.status][0]}</span></td><td>${u.status!='accepted'?`<button class="ok" data-a="accept" data-e="${u.email}">✓ Accepter</button> `:''}${u.status!='refused'?`<button class="ko" data-a="refuse" data-e="${u.email}">${u.status=='accepted'?'Révoquer':'Refuser'}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="4">Aucune demande.</td></tr>'}
+$('ut').onclick=async e=>{const b=e.target.closest('button[data-a]');if(!b)return;b.disabled=true;await api('POST',JSON.stringify({email:b.dataset.e,action:b.dataset.a}),'/api/decide');loadUsers()};
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{uf=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x==b));drawU()});
+$('usq').oninput=drawU;$('usr').onclick=loadUsers;
+$('adm-btn').onclick=()=>{const on=$('adm').hidden;$('adm').hidden=!on;$('app').hidden=on||!D.length;$('lb').textContent=on?'📊 Retour au tableau':'🛡️ Demandes d’accès';if(on)loadUsers()};
+if(tok)enter();else{$('login').hidden=false;view()}
