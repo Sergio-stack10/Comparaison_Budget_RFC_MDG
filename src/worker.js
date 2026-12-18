@@ -17,11 +17,6 @@ async function verify(env, tok) {
     return c.x > Date.now() ? c : null;
   } catch { return null; }
 }
-async function pinHash(pin, salt) {
-  const k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
-  return b64u(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64u(salt), iterations: 100000 }, k, 256));
-}
-
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
@@ -45,29 +40,25 @@ export default {
       if (path === '/api/request' && req.method === 'POST') {
         const dom = (env.ALLOWED_DOMAIN || '').toLowerCase();
         if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/.test(mail) || (dom && !mail.endsWith('@' + dom))) return reply({ error: dom ? `Utilisez votre adresse @${dom}.` : 'Adresse e-mail invalide.' }, 400);
-        if (!/^\d{5}$/.test(String(body.pin))) return reply({ error: 'Le PIN doit contenir 5 chiffres.' }, 400);
         const u = await users.findOne({ _id: mail });
         if (u && u.status === 'pending') return reply({ message: 'Demande déjà envoyée, en attente de validation.' });
-        if (u && u.status === 'accepted') return reply({ message: 'Accès déjà accepté : connectez-vous avec votre PIN.' });
-        const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
-        await users.replaceOne({ _id: mail }, { salt, pin: await pinHash(String(body.pin), salt), status: 'pending', at: Date.now(), fails: 0, lockUntil: 0 }, { upsert: true });
+        if (u && u.status === 'accepted') return reply({ message: 'Accès déjà accepté : connectez-vous avec votre adresse.' });
+        await users.replaceOne({ _id: mail }, { status: 'pending', at: Date.now() }, { upsert: true });
         return reply({ message: 'Demande envoyée. Vous aurez accès dès que l’administrateur l’aura acceptée.' });
       }
       if (path === '/api/login' && req.method === 'POST') {
         const u = await users.findOne({ _id: mail });
-        if (u?.lockUntil > Date.now()) return reply({ error: 'Trop d’essais. Réessayez dans quelques minutes.' }, 429);
-        if (!u || !await same(await pinHash(String(body.pin || ''), u.salt), u.pin)) {
-          await wait(1000);
-          if (u) { const f = (u.fails || 0) + 1; await users.updateOne({ _id: mail }, { $set: f >= 5 ? { fails: 0, lockUntil: Date.now() + 9e5 } : { fails: f } }); }
-          return reply({ error: 'Adresse ou PIN incorrect.' }, 401);
-        }
+        if (!u) { await wait(800); return reply({ error: 'Adresse inconnue. Demandez d’abord l’accès.' }, 401); }
         if (u.status === 'pending') return reply({ error: 'Votre demande est en attente de validation.' }, 403);
         if (u.status !== 'accepted') return reply({ error: 'Votre demande a été refusée.' }, 403);
-        await users.updateOne({ _id: mail }, { $set: { fails: 0 } });
-        return reply({ token: await sign(env, { r: 'user', e: mail, x: Date.now() + 12 * 36e5 }) });
+        return reply({ token: await sign(env, { r: 'user', e: mail, x: Date.now() + 30 * 864e5 }) });
       }
 
       if (!claims) return reply({ error: 'Connexion requise' }, 401);
+      if (!admin) { // un accès révoqué coupe aussi les sessions déjà ouvertes
+        const u = await users.findOne({ _id: claims.e });
+        if (u?.status !== 'accepted') return reply({ error: 'Accès révoqué ou en attente.' }, 401);
+      }
       if (path === '/api/data' && req.method === 'GET') {
         const d = await data.findOne({ _id: 'budget' });
         return reply({ admin, data: d ? JSON.parse(d.json) : null });
@@ -84,7 +75,7 @@ export default {
         return reply({ users: all.map(u => ({ email: u._id, status: u.status, at: u.at })) });
       }
       if (path === '/api/decide' && req.method === 'POST' && ['accept', 'refuse'].includes(body.action)) {
-        await users.updateOne({ _id: mail }, { $set: { status: body.action === 'accept' ? 'accepted' : 'refused', fails: 0, lockUntil: 0 } });
+        await users.updateOne({ _id: mail }, { $set: { status: body.action === 'accept' ? 'accepted' : 'refused' } });
         return reply({ ok: true });
       }
       return reply({ error: 'Requête inconnue' }, 404);

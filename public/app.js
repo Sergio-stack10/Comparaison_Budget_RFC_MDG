@@ -65,30 +65,30 @@ $('met').onclick=e=>{const m=e.target.dataset.m;if(m){met=m;draw()}};
 const tog=e=>{const t=e.target.closest('tr.row');if(t){open=open===+t.dataset.i?null:+t.dataset.i;draw()}};
 $('tb').onclick=tog;$('tb').onkeydown=e=>{if(e.key=='Enter')tog(e)};
 /* connexion : demande d'accès (e-mail + PIN), validation par l'administrateur */
-let tok='',role='user',mode='login',U=[],uf='pending';try{tok=sessionStorage.getItem('tok')||''}catch{}
+let tok='',role='user',mode='login',U=[],uf='pending';try{tok=sessionStorage.getItem('tok')||localStorage.getItem('tok')||''}catch{}
 const api=(method,body,path='/api/data')=>fetch(path,{method,body,headers:tok?{Authorization:'Bearer '+tok}:{}});
 const setMsg=t=>$('lmsg').textContent=t;
 function view(){const adm=role=='admin',rq=mode=='request';
 document.querySelectorAll('.role').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r==role));
-$('code').hidden=!adm;$('email').hidden=$('pin').hidden=$('sw').hidden=adm;
+$('code').hidden=!adm;$('email').hidden=$('sw').hidden=adm;
 $('go').textContent=!adm&&rq?'Envoyer la demande':'Se connecter';$('sw').textContent=rq?'J’ai déjà un accès':'Demander l’accès';
-$('pin').placeholder=rq?'Choisissez un PIN de 5 chiffres':'PIN (5 chiffres)';setMsg('')}
+setMsg('')}
 document.querySelectorAll('.role').forEach(b=>b.onclick=()=>{role=b.dataset.r;view()});
 $('sw').onclick=()=>{mode=mode=='login'?'request':'login';view()};
-for(const id of['email','pin','code'])$(id).onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+for(const id of['email','code'])$(id).onkeydown=e=>{if(e.key=='Enter')$('go').click()};
 $('go').onclick=async()=>{setMsg('⏳ Patientez…');
 try{let path='/api/login',b;
-if(role=='admin')b={code:$('code').value};else{b={email:$('email').value.trim(),pin:$('pin').value.trim()};if(mode=='request')path='/api/request'}
+if(role=='admin')b={code:$('code').value};else{b={email:$('email').value.trim()};if(mode=='request')path='/api/request'}
 const res=await fetch(path,{method:'POST',body:JSON.stringify(b)}),j=await res.json();
 if(!res.ok)throw Error(j.error||'Connexion impossible.');
 if(path=='/api/request'){mode='login';view();return setMsg('✅ '+j.message)}
-tok=j.token;try{sessionStorage.setItem('tok',tok)}catch{}await enter()}catch(e){setMsg('⚠️ '+e.message)}};
+tok=j.token;try{(role=='admin'?sessionStorage:localStorage).setItem('tok',tok)}catch{}await enter()}catch(e){setMsg('⚠️ '+e.message)}};
 async function enter(){const res=await api('GET'),j=await res.json().catch(()=>({}));
-if(!res.ok){tok='';try{sessionStorage.clear()}catch{}$('login').hidden=false;view();return setMsg('⚠️ '+(j.error||'Connexion impossible.'))}
+if(!res.ok){tok='';try{sessionStorage.clear();localStorage.removeItem('tok')}catch{}$('login').hidden=false;view();return setMsg('⚠️ '+(j.error||'Connexion impossible.'))}
 const ad=j.admin;$('login').hidden=true;$('out').hidden=false;$('bf').hidden=!ad;$('bd').hidden=!ad||!window.showDirectoryPicker;$('adm-btn').hidden=!ad;
 if(ad)loadUsers();$('msg').textContent='';
 if(j.data){show(j.data);$('del').hidden=!ad}else $('msg').textContent=ad?'Choisissez le classeur Budget RFC à publier.':'Aucune donnée publiée pour le moment.'}
-$('out').onclick=()=>{try{sessionStorage.clear()}catch{}location.reload()};
+$('out').onclick=()=>{try{sessionStorage.clear();localStorage.removeItem('tok')}catch{}location.reload()};
 /* panneau d'administration */
 const ST={pending:['En attente','flat'],accepted:['Accepté','up'],refused:['Refusé','down']};
 async function loadUsers(){const r=await api('GET',null,'/api/users');if(r.ok){U=(await r.json()).users;drawU()}}
