@@ -2,5 +2,6 @@
   "name": "budget-rfc-mdg",
   "private": true,
   "scripts": { "build": "tailwindcss -i src/input.css -o public/styles.css --minify" },
+  "dependencies": { "mongodb": "^6" },
   "devDependencies": { "tailwindcss": "3.4.17" }
 }

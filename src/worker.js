@@ -1,33 +1,44 @@
-// Accès vérifié par le jeton Cloudflare Access : sans lui, aucune donnée ne sort.
-const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-const json = s => JSON.parse(new TextDecoder().decode(b64(s)));
-async function email(req, env) {
-  try {
-    const [h, p, sig] = req.headers.get('cf-access-jwt-assertion').split('.');
-    const { kid } = json(h), c = json(p);
-    const { keys } = await (await fetch(env.TEAM_DOMAIN + '/cdn-cgi/access/certs')).json();
-    const algo = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
-    const key = await crypto.subtle.importKey('jwk', keys.find(k => k.kid === kid), algo, false, ['verify']);
-    const ok = await crypto.subtle.verify(algo, key, b64(sig), new TextEncoder().encode(h + '.' + p));
-    return ok && c.iss === env.TEAM_DOMAIN && [].concat(c.aud).includes(env.POLICY_AUD) && c.exp * 1000 > Date.now()
-      ? String(c.email).toLowerCase() : null;
-  } catch { return null; }
-}
+import { MongoClient } from 'mongodb';
+
+const hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const same = async (a, b) => { const [x, y] = await Promise.all([hash(a), hash(b)]); return x.reduce((d, v, i) => d | (v ^ y[i]), 0) === 0; };
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+
 export default {
   async fetch(req, env) {
     if (new URL(req.url).pathname !== '/api/data') return env.ASSETS.fetch(req);
-    const user = await email(req, env);
-    if (!user) return reply({ error: 'Accès refusé' }, 401);
-    const admin = user === env.ADMIN_EMAIL.toLowerCase();
-    if (req.method === 'GET') return reply({ admin, data: await env.DATA.get('budget', 'json') });
-    if (!admin || req.headers.get('origin') !== new URL(req.url).origin) return reply({ error: 'Réservé à l’administrateur' }, 403);
-    if (req.method === 'DELETE') { await env.DATA.delete('budget'); return reply({ ok: true }); }
-    if (req.method !== 'PUT') return reply({ error: 'Méthode refusée' }, 405);
-    const text = await req.text();
-    try { const d = JSON.parse(text); if (!Array.isArray(d.D) || !Array.isArray(d.C)) throw 0; }
-    catch { return reply({ error: 'Données invalides' }, 400); }
-    await env.DATA.put('budget', text);
-    return reply({ ok: true });
+    let code = '';
+    try { code = decodeURIComponent(req.headers.get('x-code') || ''); } catch {}
+    const admin = !!env.ADMIN_PASSWORD && !!code && await same(code, env.ADMIN_PASSWORD);
+    // Sans secret VIEWER_PASSWORD, la consultation est ouverte à toute personne ayant le lien.
+    const viewer = env.VIEWER_PASSWORD ? !!code && await same(code, env.VIEWER_PASSWORD) : true;
+    if (code && !admin) await new Promise(r => setTimeout(r, 1000));
+    if (!admin && !viewer) return reply({ error: code ? 'Code incorrect' : 'Code requis' }, 401);
+    if (req.method !== 'GET' && !admin) return reply({ error: 'Réservé à l’administrateur' }, 403);
+    if (!['GET', 'PUT', 'DELETE'].includes(req.method)) return reply({ error: 'Méthode refusée' }, 405);
+
+    let text;
+    if (req.method === 'PUT') {
+      text = await req.text();
+      try { const d = JSON.parse(text); if (!Array.isArray(d.D) || !Array.isArray(d.C)) throw 0; }
+      catch { return reply({ error: 'Données invalides' }, 400); }
+    }
+    let client;
+    try {
+      client = new MongoClient(env.MONGODB_URI, { maxPoolSize: 1, serverSelectionTimeoutMS: 8000 });
+      const col = client.db('budget_rfc').collection('data');
+      if (req.method === 'GET') {
+        const doc = await col.findOne({ _id: 'budget' });
+        return reply({ admin, data: doc ? JSON.parse(doc.json) : null });
+      }
+      if (req.method === 'PUT') await col.replaceOne({ _id: 'budget' }, { json: text }, { upsert: true });
+      else await col.deleteOne({ _id: 'budget' });
+      return reply({ ok: true });
+    } catch (e) {
+      console.error(e);
+      return reply({ error: 'Base de données inaccessible' }, 502);
+    } finally {
+      await client?.close();
+    }
   },
 };

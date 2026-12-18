@@ -5,9 +5,21 @@
 <link rel="stylesheet" href="styles.css"></head>
 <body class="m-0 bg-gris pb-10 font-sans text-[12.5px] leading-snug tabular-nums text-charbon">
 <header class="flex flex-wrap items-center justify-between gap-3 border-b-4 border-jaune bg-nuit px-4 py-2.5 text-white">
-<div class="flex items-center gap-3"><img src="favicon.png" alt="" class="h-8 w-8"><div><h1 id="t" class="text-lg font-extrabold">Comparaison Budget et RFC</h1><p id="sub" class="opacity-70">Chargement des données…</p></div></div>
-<div class="flex gap-2"><button id="bf" hidden>📄 Ouvrir un classeur</button><button id="bd" hidden>📁 Ouvrir un dossier</button><button id="del" hidden>🗑️ Effacer</button><input type="file" id="file" accept=".xlsx,.xlsm" hidden></div></header>
+<div class="flex items-center gap-3"><img src="favicon.png" alt="" class="h-8 w-8"><div><h1 id="t" class="text-lg font-extrabold">Comparaison Budget et RFC</h1><p id="sub" class="opacity-70">Suivi Budget et RFC</p></div></div>
+<div class="flex gap-2"><button id="bf" hidden>📄 Ouvrir un classeur</button><button id="bd" hidden>📁 Ouvrir un dossier</button><button id="del" hidden>🗑️ Effacer</button><button id="out" hidden>🚪 Quitter</button><input type="file" id="file" accept=".xlsx,.xlsm" hidden></div></header>
 <main class="px-4 py-3"><p id="msg" role="status" class="mb-2 text-jade"></p>
+<section id="login" hidden class="fixed inset-0 z-50 grid place-items-center bg-gradient-to-br from-nuit via-bleu to-nuit p-4">
+<div class="login-card w-full max-w-sm rounded-3xl border border-white/10 bg-white/5 p-7 text-center text-white shadow-2xl backdrop-blur">
+<img src="favicon.png" alt="" class="mx-auto mb-4 h-16 w-16 rounded-2xl bg-white/10 p-2 shadow-lg shadow-turquoise/30">
+<p class="text-3xl font-extrabold">Budget &amp; RFC</p>
+<p class="mb-5 mt-2 text-sm text-white/60">Comparaison Budget et RFC — veuillez vous connecter pour accéder à l’application.</p>
+<div class="grid grid-cols-2 gap-3">
+<button class="role" data-r="user" aria-pressed="true"><svg class="mx-auto mb-1.5 h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><b>Utilisateur</b><span>Consultation</span></button>
+<button class="role" data-r="admin" aria-pressed="false"><svg class="mx-auto mb-1.5 h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Admin</b><span>Gestion complète</span></button></div>
+<input id="code" type="password" hidden placeholder="Code administrateur" aria-label="Code" autocomplete="current-password" class="code-in mt-4 w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40">
+<button id="go" class="cta mt-4 w-full">Se connecter</button>
+<p id="lmsg" role="status" class="mt-3 min-h-5 text-sm text-turquoise"></p></div>
+<p class="absolute bottom-12 text-xs text-white/40">Outil interne — accès réservé aux collaborateurs</p></section>
 <div id="app" hidden>
 <div class="bar"><select id="m" aria-label="Mois"></select><select id="site" aria-label="Site"></select><select id="c" aria-label="Client"></select><select id="p" aria-label="Projet"></select><select id="ra" aria-label="RA ou chef de projet"></select><select id="so" aria-label="Tri"><option value="abs">Plus gros écarts</option><option value="up">Écarts croissants</option><option value="down">Écarts décroissants</option><option value="az">Projet A à Z</option></select><button id="reset">↺ Réinitialiser</button></div>
 <section class="kp" id="kp"></section>

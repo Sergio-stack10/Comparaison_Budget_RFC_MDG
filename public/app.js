@@ -50,7 +50,7 @@ if(!list.length)throw Error('Aucun projet trouvé à partir de la ligne 5.');ret
 async function load(file){try{$('msg').textContent='⏳ Lecture de '+file.name+'…';
 const data={...parse(await file.arrayBuffer()),name:file.name.replace(/</g,'&lt;'),at:new Date().toLocaleString('fr-FR')};
 show(data);$('msg').textContent='⏳ Publication…';
-const res=await fetch('/api/data',{method:'PUT',body:JSON.stringify(data)});
+const res=await api('PUT',JSON.stringify(data));
 $('del').hidden=!res.ok;$('msg').textContent=res.ok?'✅ Données publiées. Les autres les verront en ouvrant ou actualisant la page.':'⚠️ Affichées chez vous seulement : publication refusée ('+res.status+').'
 }catch(e){$('msg').textContent='⚠️ Impossible de lire ce fichier. '+e.message}}
 $('bf').onclick=()=>$('file').click();
@@ -58,14 +58,28 @@ $('file').onchange=e=>{if(e.target.files[0])load(e.target.files[0]);e.target.val
 $('bd').onclick=async()=>{try{let best=null;for await(const h of(await showDirectoryPicker()).values()){if(h.kind!='file'||!/budget.*rfc.*\.xls[xm]$/i.test(h.name)||h.name.startsWith('~$'))continue;const x=await h.getFile();if(!best||x.lastModified>best.lastModified)best=x}
 best?load(best):$('msg').textContent='Aucun classeur « Budget RFC » dans ce dossier.'}catch(e){if(e.name!='AbortError')$('msg').textContent='Dossier inaccessible. '+e.message}};
 $('del').onclick=async()=>{if($('del').dataset.sure!='1'){$('del').dataset.sure='1';$('del').textContent='Confirmer l’effacement ?';return}
-if((await fetch('/api/data',{method:'DELETE'})).ok)location.reload();else $('msg').textContent='⚠️ Effacement refusé.'};
+if((await api('DELETE')).ok)location.reload();else $('msg').textContent='⚠️ Effacement refusé.'};
 for(const id of[...Object.keys(FIL),'so'])$(id).onchange=()=>{open=null;draw()};
 $('reset').onclick=()=>{for(const id of Object.keys(FIL))$(id).value='';open=null;draw()};
 $('met').onclick=e=>{const m=e.target.dataset.m;if(m){met=m;draw()}};
 const tog=e=>{const t=e.target.closest('tr.row');if(t){open=open===+t.dataset.i?null:+t.dataset.i;draw()}};
 $('tb').onclick=tog;$('tb').onkeydown=e=>{if(e.key=='Enter')tog(e)};
-(async()=>{try{localStorage.removeItem('budget-rfc-v2')}catch{}
-try{const res=await fetch('/api/data');if(!res.ok)throw 0;const{admin,data}=await res.json();
-$('bf').hidden=!admin;$('bd').hidden=!admin||!window.showDirectoryPicker;
-if(data){show(data);$('del').hidden=!admin}else $('msg').textContent=admin?'Choisissez le classeur Budget RFC à publier.':'Aucune donnée publiée pour le moment.'}
-catch{$('msg').textContent='⚠️ Accès refusé ou session expirée. Actualisez la page pour vous reconnecter.'}})();
+/* connexion : Utilisateur en un clic, Admin avec le code */
+let code='',role='';try{role=sessionStorage.getItem('role')||'';code=sessionStorage.getItem('code')||''}catch{}
+const api=(method,body)=>fetch('/api/data',{method,body,headers:{'x-code':encodeURIComponent(code)}});
+const pick=r=>{role=r;document.querySelectorAll('.role').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r==r));
+$('code').hidden=r!='admin';$('code').placeholder='Code administrateur';$('lmsg').textContent='';if(r=='admin')$('code').focus()};
+document.querySelectorAll('.role').forEach(b=>b.onclick=()=>pick(b.dataset.r));
+async function connect(){$('lmsg').textContent='⏳ Connexion…';
+try{const res=await api('GET'),j=await res.json();
+if(res.status==401&&role=='user'){$('code').hidden=false;$('code').placeholder='Code d’accès';throw Error(code?'Code incorrect.':'Un code d’accès est demandé.')}
+if(!res.ok)throw Error(j.error||'Connexion impossible.');
+if(role=='admin'&&!j.admin)throw Error('Code administrateur incorrect.');
+try{sessionStorage.setItem('role',role);sessionStorage.setItem('code',code)}catch{}
+$('login').hidden=true;$('out').hidden=false;$('bf').hidden=!j.admin;$('bd').hidden=!j.admin||!window.showDirectoryPicker;
+$('msg').textContent='';if(j.data){show(j.data);$('del').hidden=!j.admin}else $('msg').textContent=j.admin?'Choisissez le classeur Budget RFC à publier.':'Aucune donnée publiée pour le moment.'}
+catch(e){$('login').hidden=false;$('lmsg').textContent='⚠️ '+e.message}}
+$('go').onclick=()=>{if(!role)role='user';code=$('code').hidden?'':$('code').value;connect()};
+$('code').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+$('out').onclick=()=>{try{sessionStorage.clear()}catch{}location.reload()};
+if(role)connect();else{$('login').hidden=false;pick('user')}
